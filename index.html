@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Eurain — EU Matrix Rain</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            overflow: hidden;
+            background: #000;
+            font-family: 'Courier New', monospace;
+        }
+
+        #matrix-canvas {
+            display: block;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: -1;
+        }
+
+        .content {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            text-align: center;
+            color: #FFCC00;
+            text-shadow: 0 0 20px rgba(255, 204, 0, 0.8);
+            pointer-events: none;
+        }
+
+        .content h1 {
+            font-size: clamp(2rem, 8vw, 6rem);
+            font-weight: bold;
+            letter-spacing: 0.2em;
+            margin-bottom: 1rem;
+            animation: glow 2s ease-in-out infinite alternate;
+        }
+
+        .content p {
+            font-size: clamp(0.9rem, 2vw, 1.4rem);
+            color: #FFF;
+            opacity: 0.8;
+            letter-spacing: 0.1em;
+        }
+
+        .eu-stars {
+            font-size: clamp(1.5rem, 4vw, 3rem);
+            margin-top: 2rem;
+            letter-spacing: 0.5em;
+            animation: pulse 3s ease-in-out infinite;
+        }
+
+        @keyframes glow {
+            from {
+                text-shadow: 0 0 20px rgba(255, 204, 0, 0.8),
+                             0 0 40px rgba(255, 204, 0, 0.4);
+            }
+            to {
+                text-shadow: 0 0 30px rgba(255, 204, 0, 1),
+                             0 0 60px rgba(255, 204, 0, 0.6),
+                             0 0 80px rgba(0, 51, 153, 0.8);
+            }
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.7; transform: scale(1.05); }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="matrix-canvas"></canvas>
+    <div class="content">
+        <h1>EURain</h1>
+        <p>United in Diversity</p>
+        <div class="eu-stars">★ ★ ★ ★ ★ ★ ★ ★ ★ ★ ★ ★</div>
+    </div>
+
+    <script>
+        (() => {
+            const canvas = document.getElementById('matrix-canvas');
+            const ctx = canvas.getContext('2d');
+
+            let width = canvas.width = window.innerWidth;
+            let height = canvas.height = window.innerHeight;
+
+            const EU_BLUE = '#003399';
+            const EU_GOLD = '#FFCC00';
+            const EU_GOLD_BRIGHT = '#FFD700';
+            const EU_BLUE_LIGHT = '#3366CC';
+
+            const DIGITS = '0123456789';
+            const EU_STARS = '★';
+            const CHARS = DIGITS + DIGITS + DIGITS + EU_STARS + EU_STARS;
+
+            const fontSize = 16;
+            const columns = Math.floor(width / fontSize);
+            const drops = [];
+            const speeds = [];
+            const colors = [];
+            const charSets = [];
+
+            for (let i = 0; i < columns; i++) {
+                drops[i] = Math.random() * -100;
+                speeds[i] = 0.5 + Math.random() * 1.5;
+                colors[i] = Math.random() > 0.7 ? EU_GOLD : (Math.random() > 0.5 ? EU_BLUE_LIGHT : EU_BLUE);
+                charSets[i] = Array.from({ length: 30 }, () =>
+                    CHARS[Math.floor(Math.random() * CHARS.length)]
+                );
+            }
+
+            function draw() {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.08)';
+                ctx.fillRect(0, 0, width, height);
+
+                ctx.font = `${fontSize}px 'Courier New', monospace`;
+
+                for (let i = 0; i < columns; i++) {
+                    const char = charSets[i][Math.floor(Math.random() * charSets[i].length)];
+                    const x = i * fontSize;
+                    const y = drops[i] * fontSize;
+
+                    const isStar = char === '★';
+                    const isGold = colors[i] === EU_GOLD || colors[i] === EU_GOLD_BRIGHT;
+
+                    if (isStar) {
+                        ctx.fillStyle = EU_GOLD_BRIGHT;
+                        ctx.shadowColor = EU_GOLD;
+                        ctx.shadowBlur = 15;
+                        ctx.font = `${fontSize + 4}px 'Courier New', monospace`;
+                    } else if (isGold) {
+                        ctx.fillStyle = EU_GOLD;
+                        ctx.shadowColor = EU_GOLD;
+                        ctx.shadowBlur = 8;
+                        ctx.font = `${fontSize}px 'Courier New', monospace`;
+                    } else {
+                        const grad = ctx.createLinearGradient(x, y - fontSize * 10, x, y);
+                        grad.addColorStop(0, 'transparent');
+                        grad.addColorStop(0.7, EU_BLUE);
+                        grad.addColorStop(1, EU_BLUE_LIGHT);
+                        ctx.fillStyle = grad;
+                        ctx.shadowColor = EU_BLUE_LIGHT;
+                        ctx.shadowBlur = 5;
+                        ctx.font = `${fontSize}px 'Courier New', monospace`;
+                    }
+
+                    ctx.fillText(char, x, y);
+                    ctx.shadowBlur = 0;
+
+                    if (Math.random() > 0.98) {
+                        charSets[i][Math.floor(Math.random() * charSets[i].length)] =
+                            CHARS[Math.floor(Math.random() * CHARS.length)];
+                    }
+
+                    if (y > height && Math.random() > 0.975) {
+                        drops[i] = 0;
+                        speeds[i] = 0.5 + Math.random() * 1.5;
+                        colors[i] = Math.random() > 0.7 ? EU_GOLD : (Math.random() > 0.5 ? EU_BLUE_LIGHT : EU_BLUE);
+                    }
+
+                    drops[i] += speeds[i];
+                }
+            }
+
+            function resize() {
+                width = canvas.width = window.innerWidth;
+                height = canvas.height = window.innerHeight;
+                const newColumns = Math.floor(width / fontSize);
+
+                while (drops.length < newColumns) {
+                    drops.push(Math.random() * -100);
+                    speeds.push(0.5 + Math.random() * 1.5);
+                    colors.push(Math.random() > 0.7 ? EU_GOLD : (Math.random() > 0.5 ? EU_BLUE_LIGHT : EU_BLUE));
+                    charSets.push(Array.from({ length: 30 }, () =>
+                        CHARS[Math.floor(Math.random() * CHARS.length)]
+                    ));
+                }
+
+                drops.length = newColumns;
+                speeds.length = newColumns;
+                colors.length = newColumns;
+                charSets.length = newColumns;
+            }
+
+            window.addEventListener('resize', resize);
+
+            let frame = 0;
+            function animate() {
+                frame++;
+                if (frame % 2 === 0) draw();
+                requestAnimationFrame(animate);
+            }
+
+            animate();
+        })();
+    </script>
+</body>
+</html>
