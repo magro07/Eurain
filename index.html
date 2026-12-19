@@ -219,8 +219,8 @@
                     this.radius = radius;
                     this.state = 'searching'; // 'searching' | 'forming' | 'active' | 'dissolving'
                     this.timer = 0;
-                    this.maxSearchTime = 300 + Math.random() * 200;
-                    this.holdTime = 150 + Math.random() * 100;
+                    this.maxSearchTime = 500 + Math.random() * 300;
+                    this.holdTime = 200 + Math.random() * 150;
                     this.assignedGhosts = [];
                     this.positions = this.generatePositions();
                 }
@@ -288,8 +288,22 @@
                         return;
                     }
 
+                    // Schwache Anziehung: Geister in der Nähe werden leicht zum Zentrum hingezogen
+                    const attractRadius = this.radius * 3;
+                    for (const ghost of ghosts) {
+                        if (ghost.state !== 'ghost') continue;
+                        const dx = this.centerX - ghost.baseX;
+                        const dy = this.centerY - ghost.baseY;
+                        const dist = Math.sqrt(dx * dx + dy * dy);
+                        if (dist < attractRadius && dist > 1) {
+                            const force = 0.02 * (1 - dist / attractRadius);
+                            ghost.baseX += dx * force;
+                            ghost.baseY += dy * force;
+                        }
+                    }
+
                     // Für jede Position: suche nächsten verfügbaren Geist in der Nähe
-                    const searchRadius = 80;
+                    const searchRadius = 200;
                     let matched = 0;
 
                     for (const pos of this.positions) {
@@ -322,7 +336,7 @@
 
                     // Wenn genug Positionen gefüllt sind, wird die Flagge aktiv
                     const fillRate = this.assignedGhosts.length / this.positions.length;
-                    if (fillRate >= 0.7) {
+                    if (fillRate >= 0.4) {
                         this.state = 'forming';
                         this.timer = 0;
                     }
@@ -368,13 +382,13 @@
             // ---- Global State ----
             const ghosts = [];
             const flags = [];
-            const MAX_FLAGS = 3;
+            const MAX_FLAGS = 5;
             let flagSpawnTimer = 0;
-            const FLAG_SPAWN_INTERVAL = 200;
+            const FLAG_SPAWN_INTERVAL = 60;
             let time = 0;
 
             // Initialisiere Geister
-            const ghostCount = Math.floor(width * height / 3000);
+            const ghostCount = Math.floor(width * height / 1500);
             for (let i = 0; i < ghostCount; i++) {
                 ghosts.push(new Ghost());
             }
