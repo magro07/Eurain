@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Eurain — EU Flag Formation</title>
+    <title>Eurain — Ghost Digits</title>
     <style>
         * {
             margin: 0;
@@ -85,91 +85,123 @@
             let height = canvas.height = window.innerHeight;
 
             const EU_BLUE = '#003399';
-            const EU_BLUE_DARK = '#002266';
             const EU_BLUE_LIGHT = '#3366CC';
             const EU_GOLD = '#FFCC00';
             const EU_GOLD_BRIGHT = '#FFD700';
 
             const DIGITS = '0123456789';
-            const STAR = '★';
-            const FONT_SIZE = 14;
-            const STAR_SIZE = 22;
+            const GHOST_CHARS = '01★†‡§Ø∆¥£¢¤÷±×¬®¯°±²³´µ¶·¸¹º»¼½¾¿ÀÁÂ';
+            const FONT_SIZE = 16;
+            const STAR_SIZE = 24;
 
-            // ---- Particle System ----
-            class Particle {
-                constructor(x, y) {
-                    this.x = x;
-                    this.y = y;
-                    this.char = DIGITS[Math.floor(Math.random() * DIGITS.length)];
-                    this.targetX = x;
-                    this.targetY = y;
-                    this.state = 'rain'; // 'rain' | 'forming' | 'flag' | 'dispersing'
-                    this.speed = 0.5 + Math.random() * 2;
-                    this.color = Math.random() > 0.7 ? EU_GOLD : EU_BLUE_LIGHT;
-                    this.flagIndex = -1;
-                    this.starIndex = -1;
-                    this.opacity = 0.3 + Math.random() * 0.7;
-                    this.size = FONT_SIZE;
+            // ---- Ghost Particle ----
+            // Driftet geisterhaft umher, keine gezielte Bewegung
+            class Ghost {
+                constructor() {
+                    this.reset();
                 }
 
-                update(flags) {
-                    if (this.state === 'rain') {
-                        this.y += this.speed;
-                        if (this.y > height + 20) {
-                            this.y = -20;
-                            this.x = Math.random() * width;
+                reset() {
+                    this.x = Math.random() * width;
+                    this.y = Math.random() * height;
+                    this.char = GHOST_CHARS[Math.floor(Math.random() * GHOST_CHARS.length)];
+                    this.size = FONT_SIZE + Math.random() * 8;
+                    this.opacity = 0.1 + Math.random() * 0.4;
+
+                    // Geisterhafte Bewegung: langsame Drift + Sinus-Schwingung
+                    this.vx = (Math.random() - 0.5) * 0.3;
+                    this.vy = (Math.random() - 0.5) * 0.3;
+                    this.phase = Math.random() * Math.PI * 2;
+                    this.phaseSpeed = 0.005 + Math.random() * 0.01;
+                    this.amplitude = 20 + Math.random() * 40;
+                    this.baseX = this.x;
+                    this.baseY = this.y;
+
+                    this.state = 'ghost'; // 'ghost' | 'snapped' | 'dissolving'
+                    this.snapTarget = null;
+                    this.snapProgress = 0;
+                    this.colorType = Math.random() > 0.85 ? 'gold' : 'blue';
+                }
+
+                update(time) {
+                    if (this.state === 'ghost') {
+                        // Geisterhafte Drift mit Sinus-Schwingung
+                        this.phase += this.phaseSpeed;
+                        this.baseX += this.vx;
+                        this.baseY += this.vy;
+
+                        // Sanfte Richtungsänderungen
+                        if (Math.random() > 0.995) {
+                            this.vx = (Math.random() - 0.5) * 0.3;
+                            this.vy = (Math.random() - 0.5) * 0.3;
                         }
-                        if (Math.random() > 0.98) {
-                            this.char = DIGITS[Math.floor(Math.random() * DIGITS.length)];
+
+                        this.x = this.baseX + Math.sin(this.phase) * this.amplitude * 0.3;
+                        this.y = this.baseY + Math.cos(this.phase * 0.7) * this.amplitude * 0.2;
+
+                        // Wrapper um den Bildschirm
+                        if (this.baseX < -50) this.baseX = width + 50;
+                        if (this.baseX > width + 50) this.baseX = -50;
+                        if (this.baseY < -50) this.baseY = height + 50;
+                        if (this.baseY > height + 50) this.baseY = -50;
+
+                        // Gelegentlich Zeichen wechseln
+                        if (Math.random() > 0.99) {
+                            this.char = GHOST_CHARS[Math.floor(Math.random() * GHOST_CHARS.length)];
                         }
-                    } else if (this.state === 'forming') {
-                        const dx = this.targetX - this.x;
-                        const dy = this.targetY - this.y;
-                        const dist = Math.sqrt(dx * dx + dy * dy);
-                        if (dist < 2) {
-                            this.state = 'flag';
-                            this.char = STAR;
-                            this.size = STAR_SIZE;
-                            this.color = EU_GOLD_BRIGHT;
-                        } else {
-                            this.x += dx * 0.08;
-                            this.y += dy * 0.08;
+
+                        // Pulsierende Opazität wie ein Geist
+                        this.opacity = 0.15 + Math.sin(time * 0.002 + this.phase) * 0.15;
+                    } else if (this.state === 'snapped') {
+                        // Eingerrastet: sanft zur Zielposition ziehen
+                        if (this.snapTarget) {
+                            const dx = this.snapTarget.x - this.x;
+                            const dy = this.snapTarget.y - this.y;
+                            this.x += dx * 0.05;
+                            this.y += dy * 0.05;
+                            this.snapProgress = Math.min(1, this.snapProgress + 0.02);
+                            this.opacity = 0.5 + this.snapProgress * 0.5;
                         }
-                    } else if (this.state === 'flag') {
-                        // Subtle pulsing while in flag formation
-                        this.opacity = 0.7 + Math.sin(Date.now() * 0.005 + this.starIndex) * 0.3;
-                    } else if (this.state === 'dispersing') {
-                        this.y += this.speed * 2;
-                        this.x += (Math.random() - 0.5) * 4;
-                        this.opacity -= 0.02;
-                        if (this.opacity <= 0 || this.y > height + 20) {
-                            this.state = 'rain';
-                            this.char = DIGITS[Math.floor(Math.random() * DIGITS.length)];
-                            this.size = FONT_SIZE;
-                            this.color = Math.random() > 0.7 ? EU_GOLD : EU_BLUE_LIGHT;
-                            this.opacity = 0.3 + Math.random() * 0.7;
-                            this.y = -20;
-                            this.x = Math.random() * width;
+                    } else if (this.state === 'dissolving') {
+                        // Zurück in den Geist-Zustand
+                        this.snapProgress -= 0.01;
+                        this.opacity = Math.max(0.1, this.snapProgress * 0.5);
+                        this.baseX = this.x;
+                        this.baseY = this.y;
+                        if (this.snapProgress <= 0) {
+                            this.state = 'ghost';
+                            this.char = GHOST_CHARS[Math.floor(Math.random() * GHOST_CHARS.length)];
+                            this.size = FONT_SIZE + Math.random() * 8;
+                            this.colorType = Math.random() > 0.85 ? 'gold' : 'blue';
                         }
                     }
                 }
 
+                snapTo(targetX, targetY, targetChar, targetSize, targetColor) {
+                    this.state = 'snapped';
+                    this.snapTarget = { x: targetX, y: targetY };
+                    this.snapProgress = 0;
+                    this.char = targetChar;
+                    this.size = targetSize;
+                    this.colorType = targetColor;
+                }
+
+                dissolve() {
+                    this.state = 'dissolving';
+                }
+
                 draw() {
-                    ctx.globalAlpha = this.opacity;
+                    ctx.globalAlpha = Math.max(0, this.opacity);
                     ctx.font = `${this.size}px 'Courier New', monospace`;
 
-                    if (this.char === STAR) {
-                        ctx.fillStyle = EU_GOLD_BRIGHT;
+                    if (this.colorType === 'gold') {
+                        ctx.fillStyle = this.state === 'snapped' ? EU_GOLD_BRIGHT : EU_GOLD;
                         ctx.shadowColor = EU_GOLD;
-                        ctx.shadowBlur = 20;
-                    } else if (this.color === EU_GOLD) {
-                        ctx.fillStyle = EU_GOLD;
-                        ctx.shadowColor = EU_GOLD;
-                        ctx.shadowBlur = 8;
+                        ctx.shadowBlur = this.state === 'snapped' ? 20 : 8;
                     } else {
-                        ctx.fillStyle = EU_BLUE_LIGHT;
+                        ctx.fillStyle = this.state === 'snapped' ? EU_BLUE_LIGHT : EU_BLUE;
                         ctx.shadowColor = EU_BLUE;
-                        ctx.shadowBlur = 5;
+                        ctx.shadowBlur = this.state === 'snapped' ? 15 : 5;
                     }
 
                     ctx.fillText(this.char, this.x, this.y);
@@ -178,96 +210,169 @@
                 }
             }
 
-            // ---- EU Flag Formation ----
-            class EUFlag {
+            // ---- EU Flag aus Geistern ----
+            // Wartet darauf, dass genug Geister zufällig an den richtigen Positionen sind
+            class GhostFlag {
                 constructor(centerX, centerY, radius) {
                     this.centerX = centerX;
                     this.centerY = centerY;
                     this.radius = radius;
-                    this.state = 'forming'; // 'forming' | 'active' | 'dissolving'
+                    this.state = 'searching'; // 'searching' | 'forming' | 'active' | 'dissolving'
                     this.timer = 0;
-                    this.maxDuration = 200 + Math.random() * 200;
-                    this.particles = [];
-                    this.blueField = [];
-                    this.createParticles();
+                    this.maxSearchTime = 500 + Math.random() * 300;
+                    this.holdTime = 200 + Math.random() * 150;
+                    this.assignedGhosts = [];
+                    this.positions = this.generatePositions();
                 }
 
-                createParticles() {
-                    // 12 stars in a circle
+                generatePositions() {
+                    const positions = [];
+
+                    // 12 Sterne im Kreis
                     for (let i = 0; i < 12; i++) {
                         const angle = (i / 12) * Math.PI * 2 - Math.PI / 2;
-                        const starX = this.centerX + Math.cos(angle) * this.radius;
-                        const starY = this.centerY + Math.sin(angle) * this.radius;
-
-                        const p = new Particle(
-                            this.centerX + (Math.random() - 0.5) * width * 0.3,
-                            Math.random() * height
-                        );
-                        p.targetX = starX;
-                        p.targetY = starY;
-                        p.state = 'forming';
-                        p.flagIndex = flags.length;
-                        p.starIndex = i;
-                        this.particles.push(p);
-                        particles.push(p);
+                        positions.push({
+                            x: this.centerX + Math.cos(angle) * this.radius,
+                            y: this.centerY + Math.sin(angle) * this.radius,
+                            char: '★',
+                            size: STAR_SIZE,
+                            color: 'gold',
+                            type: 'star',
+                            filled: false
+                        });
                     }
 
-                    // Blue field particles (fill the circle area)
-                    const fieldCount = 30;
-                    for (let i = 0; i < fieldCount; i++) {
-                        const angle = Math.random() * Math.PI * 2;
-                        const dist = Math.random() * this.radius * 0.8;
-                        const fieldX = this.centerX + Math.cos(angle) * dist;
-                        const fieldY = this.centerY + Math.sin(angle) * dist;
+                    // Blauer Hintergrund aus Zeichen (Ring um die Sterne)
+                    const bgCount = 24;
+                    for (let i = 0; i < bgCount; i++) {
+                        const angle = (i / bgCount) * Math.PI * 2;
+                        const dist = this.radius * 1.3;
+                        positions.push({
+                            x: this.centerX + Math.cos(angle) * dist,
+                            y: this.centerY + Math.sin(angle) * dist,
+                            char: DIGITS[Math.floor(Math.random() * DIGITS.length)],
+                            size: FONT_SIZE,
+                            color: 'blue',
+                            type: 'bg',
+                            filled: false
+                        });
+                    }
 
-                        const p = new Particle(
-                            this.centerX + (Math.random() - 0.5) * width * 0.3,
-                            Math.random() * height
-                        );
-                        p.targetX = fieldX;
-                        p.targetY = fieldY;
-                        p.state = 'forming';
-                        p.flagIndex = flags.length;
-                        p.color = EU_BLUE;
-                        p.opacity = 0.15 + Math.random() * 0.2;
-                        this.blueField.push(p);
-                        particles.push(p);
+                    // Innerer blauer Kreis aus Zeichen
+                    const innerCount = 12;
+                    for (let i = 0; i < innerCount; i++) {
+                        const angle = (i / innerCount) * Math.PI * 2;
+                        const dist = this.radius * 0.5;
+                        positions.push({
+                            x: this.centerX + Math.cos(angle) * dist,
+                            y: this.centerY + Math.sin(angle) * dist,
+                            char: DIGITS[Math.floor(Math.random() * DIGITS.length)],
+                            size: FONT_SIZE - 2,
+                            color: 'blue',
+                            type: 'bg',
+                            filled: false
+                        });
+                    }
+
+                    return positions;
+                }
+
+                // Prüft ob genug Geister zufällig in der Nähe der Zielpositionen sind
+                tryForm(ghosts) {
+                    if (this.state !== 'searching') return;
+
+                    this.timer++;
+                    if (this.timer > this.maxSearchTime) {
+                        // Timeout: Flagge erscheint nicht
+                        this.state = 'failed';
+                        return;
+                    }
+
+                    // Schwache Anziehung: Geister in der Nähe werden leicht zum Zentrum hingezogen
+                    const attractRadius = this.radius * 3;
+                    for (const ghost of ghosts) {
+                        if (ghost.state !== 'ghost') continue;
+                        const dx = this.centerX - ghost.baseX;
+                        const dy = this.centerY - ghost.baseY;
+                        const dist = Math.sqrt(dx * dx + dy * dy);
+                        if (dist < attractRadius && dist > 1) {
+                            const force = 0.02 * (1 - dist / attractRadius);
+                            ghost.baseX += dx * force;
+                            ghost.baseY += dy * force;
+                        }
+                    }
+
+                    // Für jede Position: suche nächsten verfügbaren Geist in der Nähe
+                    const searchRadius = 200;
+                    let matched = 0;
+
+                    for (const pos of this.positions) {
+                        if (pos.filled) continue;
+
+                        let bestGhost = null;
+                        let bestDist = searchRadius;
+
+                        for (const ghost of ghosts) {
+                            if (ghost.state !== 'ghost') continue;
+                            if (this.assignedGhosts.includes(ghost)) continue;
+
+                            const dx = ghost.x - pos.x;
+                            const dy = ghost.y - pos.y;
+                            const dist = Math.sqrt(dx * dx + dy * dy);
+
+                            if (dist < bestDist) {
+                                bestDist = dist;
+                                bestGhost = ghost;
+                            }
+                        }
+
+                        if (bestGhost) {
+                            pos.filled = true;
+                            bestGhost.snapTo(pos.x, pos.y, pos.char, pos.size, pos.color);
+                            this.assignedGhosts.push(bestGhost);
+                            matched++;
+                        }
+                    }
+
+                    // Wenn genug Positionen gefüllt sind, wird die Flagge aktiv
+                    const fillRate = this.assignedGhosts.length / this.positions.length;
+                    if (fillRate >= 0.4) {
+                        this.state = 'forming';
+                        this.timer = 0;
                     }
                 }
 
                 update() {
-                    this.timer++;
-
                     if (this.state === 'forming') {
-                        const allArrived = this.particles.every(p => p.state === 'flag');
-                        if (allArrived) {
+                        this.timer++;
+                        const allSnapped = this.assignedGhosts.every(g => g.snapProgress >= 0.9);
+                        if (allSnapped || this.timer > 100) {
                             this.state = 'active';
                             this.timer = 0;
                         }
                     } else if (this.state === 'active') {
-                        if (this.timer > this.maxDuration) {
+                        this.timer++;
+                        if (this.timer > this.holdTime) {
                             this.state = 'dissolving';
-                            this.particles.forEach(p => {
-                                p.state = 'dispersing';
-                            });
-                            this.blueField.forEach(p => {
-                                p.state = 'dispersing';
-                            });
+                            this.assignedGhosts.forEach(g => g.dissolve());
+                        }
+                    } else if (this.state === 'dissolving') {
+                        const allGhosts = this.assignedGhosts.every(g => g.state === 'ghost');
+                        if (allGhosts) {
+                            this.state = 'done';
                         }
                     }
                 }
 
                 isDone() {
-                    return this.state === 'dissolving' &&
-                           this.particles.every(p => p.state === 'rain') &&
-                           this.blueField.every(p => p.state === 'rain');
+                    return this.state === 'done' || this.state === 'failed';
                 }
 
-                drawBlueField() {
+                drawField() {
                     if (this.state === 'forming' || this.state === 'active') {
-                        const alpha = this.state === 'active' ? 0.15 : 0.05;
+                        const alpha = this.state === 'active' ? 0.08 : 0.03;
                         ctx.beginPath();
-                        ctx.arc(this.centerX, this.centerY, this.radius * 1.2, 0, Math.PI * 2);
+                        ctx.arc(this.centerX, this.centerY, this.radius * 1.5, 0, Math.PI * 2);
                         ctx.fillStyle = `rgba(0, 51, 153, ${alpha})`;
                         ctx.fill();
                     }
@@ -275,67 +380,74 @@
             }
 
             // ---- Global State ----
-            const particles = [];
+            const ghosts = [];
             const flags = [];
-            const MAX_FLAGS = 4;
+            const MAX_FLAGS = 5;
             let flagSpawnTimer = 0;
-            const FLAG_SPAWN_INTERVAL = 150;
+            const FLAG_SPAWN_INTERVAL = 60;
+            let time = 0;
 
-            // Initialize ambient rain particles
-            const ambientCount = Math.floor(width * height / 8000);
-            for (let i = 0; i < ambientCount; i++) {
-                particles.push(new Particle(
-                    Math.random() * width,
-                    Math.random() * height
-                ));
+            // Initialisiere Geister
+            const ghostCount = Math.floor(width * height / 1500);
+            for (let i = 0; i < ghostCount; i++) {
+                ghosts.push(new Ghost());
             }
 
-            function spawnFlag() {
+            function spawnFlagAttempt() {
                 if (flags.length >= MAX_FLAGS) return;
 
-                const radius = 40 + Math.random() * 60;
-                const margin = radius + 40;
+                const radius = 50 + Math.random() * 50;
+                const margin = radius * 1.5 + 30;
                 const centerX = margin + Math.random() * (width - margin * 2);
                 const centerY = margin + Math.random() * (height - margin * 2);
 
-                // Check overlap with existing flags
+                // Prüfe Überlappung
                 const overlaps = flags.some(f => {
+                    if (f.state === 'done' || f.state === 'failed') return false;
                     const dx = f.centerX - centerX;
                     const dy = f.centerY - centerY;
-                    return Math.sqrt(dx * dx + dy * dy) < (f.radius + radius) * 1.5;
+                    return Math.sqrt(dx * dx + dy * dy) < (f.radius + radius) * 1.8;
                 });
 
                 if (!overlaps) {
-                    flags.push(new EUFlag(centerX, centerY, radius));
+                    flags.push(new GhostFlag(centerX, centerY, radius));
                 }
             }
 
             function draw() {
-                ctx.fillStyle = 'rgba(0, 0, 0, 0.12)';
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.08)';
                 ctx.fillRect(0, 0, width, height);
 
-                // Draw flag blue fields first (background)
-                flags.forEach(flag => flag.drawBlueField());
+                time += 16;
 
-                // Update and draw all particles
-                particles.forEach(p => {
-                    p.update(flags);
-                    p.draw();
+                // Flag-Felder zeichnen (Hintergrund)
+                flags.forEach(flag => flag.drawField());
+
+                // Geister updaten und zeichnen
+                ghosts.forEach(ghost => {
+                    ghost.update(time);
+                    ghost.draw();
                 });
 
-                // Update flags
+                // Flags updaten
                 for (let i = flags.length - 1; i >= 0; i--) {
-                    flags[i].update();
-                    if (flags[i].isDone()) {
+                    const flag = flags[i];
+
+                    if (flag.state === 'searching') {
+                        flag.tryForm(ghosts);
+                    }
+                    flag.update();
+
+                    if (flag.isDone()) {
                         flags.splice(i, 1);
                     }
                 }
 
-                // Spawn new flags periodically
+                // Neue Flag-Versuche spawnen
                 flagSpawnTimer++;
                 if (flagSpawnTimer >= FLAG_SPAWN_INTERVAL) {
                     flagSpawnTimer = 0;
-                    spawnFlag();
+                    spawnFlagAttempt();
                 }
             }
 
